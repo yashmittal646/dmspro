@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaskWeave</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool for a DMS course: clear, confident, a little playful
+   IDEA a project wall planner where task cards are pinned up and threaded together
+   PICTURE the live dependency graph, laid out in topological levels, cycles drawn in orange
+   COLOUR sky #4fb3e8 field across the top, white board, ink #10223a, orange #ff7a1a only for cycles; night #0b1726
+   TYPE Outfit 600 display + Inter text
+   LAYOUT laptop: sky band with title, board straddles it, controls left and graph right; phone: title, graph, controls */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e6eef6);--sky:light-dark(#4fb3e8,#123c5e);--skyt:light-dark(#e3f3fc,#16344f);--mute:light-dark(#4e6075,#9fb2c6);--line:light-dark(#d3e0eb,#25415d);--card:light-dark(#fff,#0f2034);--or:#ff7a1a;--ort:light-dark(#fff0e4,#3a2413);--ors:light-dark(#b84a00,#ffa261)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(28px,3.4vw,38px);margin-bottom:14px}
+h3{font-size:20px;margin-bottom:8px}
+p{margin:0 0 12px}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.top{background:var(--sky);padding:14px max(5vw,16px) 96px}
+.nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 24px;margin-bottom:clamp(20px,4vw,40px)}
+.logo{font:700 24px Outfit,sans-serif;text-decoration:none;display:flex;align-items:center;gap:10px}
+.nav nav{display:flex;flex-wrap:wrap;gap:0 18px}
+.nav nav a{text-decoration:none;font-weight:500;padding:10px 0}
+.nav nav a:hover{text-decoration:underline}
+.intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 48px;align-items:end}
+.intro p{font-size:17px;max-width:60ch;margin:0}
+.board{max-width:1240px;margin:-72px auto 0;background:var(--card);border:1px solid var(--line);border-radius:16px;display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);grid-template-areas:"ctl pic";box-shadow:0 2px 0 var(--line)}
+.wrapb{padding:0 max(5vw,16px)}
+.ctl{grid-area:ctl;padding:20px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:18px}
+.pic{grid-area:pic;padding:16px 20px 20px;display:flex;flex-direction:column;gap:14px}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--mute);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row input{flex:1 1 140px;width:auto}
+.dep{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.dep span{font-size:14px;color:var(--mute)}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button:hover{filter:brightness(1.12)}
+button.ghost:hover{background:var(--skyt);filter:none}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line);max-height:330px;overflow:auto}
+.list li{display:flex;gap:6px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line)}
+.list .tn{flex:1;text-align:left;background:none;border:0;color:var(--ink);padding:4px 6px;min-height:44px;font-weight:500;border-radius:6px}
+.list .tn.on{background:var(--skyt)}
+.list .tn small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.x{background:none;border:0;color:var(--mute);min-height:44px;min-width:44px;padding:0;font-size:20px}
+.x:hover{color:var(--ors);filter:none}
+.note{font-size:13px;color:var(--mute);margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chips li{background:var(--skyt);border-radius:999px;padding:3px 12px;font-size:14px;white-space:nowrap}
+.chips.num li b{margin-right:6px}
+.chips button{background:none;border:0;color:var(--mute);min-height:0;padding:0 0 0 6px;font-size:15px}
+.fig{position:relative;min-height:420px;border-radius:12px;background:var(--skyt)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.n{cursor:pointer}
+.n rect{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.n text{fill:var(--ink);font:600 14px Inter,sans-serif;text-anchor:middle}
+.n text.s{fill:var(--mute);font-weight:400;font-size:13px}
+.n.ready rect{stroke:var(--sky);stroke-width:3}
+.n.q rect{stroke:var(--sky);stroke-width:4;stroke-dasharray:6 4}
+.n.done rect,.n.sel rect{fill:var(--ink);stroke:var(--ink)}
+.n.done text,.n.sel text{fill:var(--bg)}
+.n.cyc rect{fill:var(--ort);stroke:var(--or);stroke-width:3}
+.n:focus{outline:none}
+.n:focus-visible rect{stroke:var(--or);stroke-width:4}
+.dim{opacity:.28}
+.e{stroke:var(--mute);stroke-width:1.6;fill:none}
+.e.cyc{stroke:var(--or);stroke-width:2.6}
+.e.hl{stroke:var(--ink);stroke-width:2.6}
+.h{fill:var(--mute)}
+.h.cyc{fill:var(--or)}
+.h.hl{fill:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin:0}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:2px solid var(--line);background:var(--card)}
+.res{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+.panel{border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.alert{border:2px solid var(--or);background:var(--ort);border-radius:12px;padding:14px 16px}
+.alert h3{color:var(--ors)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 48px}
+ol.steps{margin:0;padding-left:1.4em}
+ol.steps li{margin-bottom:8px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.concepts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 40px}
+.concepts div{border-top:3px solid var(--ink);padding-top:12px}
+.concepts code{display:block;margin-top:6px;font-size:14px;color:var(--mute);overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace}
+.alt{background:var(--skyt)}
+footer{background:var(--ink);color:var(--bg)}
+footer .cols{grid-template-columns:repeat(3,minmax(0,1fr))}
+footer ul{margin:0;padding-left:1.2em}
+footer p.tag{font:600 20px Outfit,sans-serif;margin-top:28px}
+@media(max-width:900px){.board{grid-template-columns:minmax(0,1fr);grid-template-areas:"pic" "ctl"}.ctl{border-right:0;border-top:1px solid var(--line)}.concepts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.intro,.res,.cols,.concepts,footer .cols{grid-template-columns:minmax(0,1fr)}.pic,.ctl{padding:14px}.top{padding-bottom:84px}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:no-preference){.n{transition:opacity .25s}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="wrap">
+    <div class="nav">
+      <a class="logo" href="#planner"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M7 8 L22 8 M7 8 L15 22 M22 8 L15 22" stroke="currentColor" stroke-width="2.4" fill="none"/><circle cx="7" cy="8" r="4.5" fill="#fff" stroke="currentColor" stroke-width="2"/><circle cx="22" cy="8" r="4.5" fill="#fff" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="22" r="4.5" fill="#ff7a1a" stroke="currentColor" stroke-width="2"/></svg>TaskWeave</a>
+      <nav><a href="#planner">Planner</a><a href="#how">How it works</a><a href="#concepts">DMS concepts</a><a href="#about">About</a></nav>
+    </div>
+    <div class="intro">
+      <h1>Plan tasks in an order that actually works</h1>
+      <p>Add your tasks, say which ones depend on which, and TaskWeave draws the dependency graph, finds a valid execution order with Kahn's algorithm, and stops you when a circular dependency makes planning impossible.</p>
+    </div>
+  </div>
+</div>
+
+<div class="wrapb" id="planner">
+  <div class="board">
+    <div class="ctl">
+      <form id="fTask">
+        <label for="taskName">New task</label>
+        <div class="row"><input id="taskName" maxlength="40" placeholder="e.g. Write report" autocomplete="off"><button>Add task</button></div>
+      </form>
+      <form id="fDep" class="dep">
+        <label for="depTask">Dependency</label>
+        <select id="depTask" aria-label="Task"></select>
+        <span>depends on</span>
+        <select id="depPre" aria-label="Prerequisite"></select>
+        <div class="row"><button id="addDep">Add dependency</button><button class="ghost" id="rmDep" type="button">Remove</button></div>
+      </form>
+      <div>
+        <h3 id="listHead">Tasks</h3>
+        <ul class="list" id="list"></ul>
+      </div>
+      <div class="row">
+        <button class="ghost" id="undo" type="button">Undo</button>
+        <button class="ghost" id="sample" type="button">Load sample</button>
+        <button class="ghost" id="clear" type="button">Clear all</button>
+      </div>
+      <p class="note" id="saveNote">Your tasks are saved in this browser.</p>
+    </div>
+    <div class="pic">
+      <div class="row" style="justify-content:space-between">
+        <h3 style="margin:0">Dependency graph</h3>
+        <div class="row">
+          <button class="ghost" id="stepBtn" type="button">Step through Kahn's algorithm</button>
+          <button class="ghost" id="stepEnd" type="button">Run to end</button>
+          <button class="ghost" id="stepReset" type="button">Exit</button>
+        </div>
+      </div>
+      <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Task dependency graph"></svg></div>
+      <p class="legend" id="legend"></p>
+      <div class="res">
+        <div id="result"></div>
+        <div class="panel" id="prereq"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="band" id="how">
+  <div class="wrap cols">
+    <div>
+      <h2>Kahn's algorithm turns the graph into a schedule</h2>
+      <ol class="steps">
+        <li>Calculate the in-degree of every task: how many prerequisites it has.</li>
+        <li>Put every task with in-degree 0 into a queue. These can start right away.</li>
+        <li>Remove a task from the queue and add it to the execution order.</li>
+        <li>Reduce the in-degree of each task that depends on it by 1.</li>
+        <li>Any task whose in-degree drops to 0 joins the queue.</li>
+        <li>Repeat until the queue is empty.</li>
+      </ol>
+      <p>If the queue empties before every task is placed, the leftover tasks are waiting on each other: a circular dependency, so no valid order exists. Use <b>Step through Kahn's algorithm</b> above to watch each step on your own graph.</p>
+    </div>
+    <div>
+      <h3>In-degree of your tasks</h3>
+      <div style="overflow-x:auto"><table><thead><tr><th>Task</th><th class="num">In-degree</th><th>Depends on</th></tr></thead><tbody id="degTable"></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="concepts">
+  <div class="wrap">
+    <h2>The discrete maths behind it, applied to your graph</h2>
+    <div class="concepts" id="conceptList"></div>
+  </div>
+</section>
+
+<footer class="band" id="about">
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <h3>Where it helps</h3>
+        <ul><li>Project management</li><li>Academic assignment planning</li><li>Software development workflows</li><li>Event planning</li><li>Team task coordination</li></ul>
+      </div>
+      <div>
+        <h3>Coming next</h3>
+        <ul><li>Task deadlines and priority management</li><li>Mark tasks as completed</li><li>Progress tracking</li><li>Save and load schedules as files</li></ul>
+      </div>
+      <div>
+        <h3>Team</h3>
+        <p>Developed as a team project for the Discrete Mathematical Structures (DMS) course.</p>
+        <p>Built with HTML, CSS and JavaScript. Core idea: graph theory.</p>
+      </div>
+    </div>
+    <p class="tag">TaskWeave – Organize Dependencies. Simplify Planning.</p>
+  </div>
+</footer>
+
+<script src="graph.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const KEY = 'taskweave-v1';
+const SAMPLE = {
+  tasks: ['Choose topic', 'Research', 'Design graph model', 'Write code', 'Build UI', 'Testing', 'Write report', 'Presentation'],
+  edges: [['Choose topic', 'Research'], ['Research', 'Design graph model'], ['Design graph model', 'Write code'], ['Design graph model', 'Build UI'],
+    ['Write code', 'Testing'], ['Build UI', 'Testing'], ['Research', 'Write report'], ['Testing', 'Write report'], ['Write report', 'Presentation']]
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+const valid = o => o && Array.isArray(o.tasks) && Array.isArray(o.edges) && o.tasks.every(t => typeof t === 'string')
+  && o.edges.every(e => Array.isArray(e) && o.tasks.includes(e[0]) && o.tasks.includes(e[1]));
+
+let g = null, hist = [], sel = null, step = null, canSave = true;
+try { g = JSON.parse(localStorage.getItem(KEY)); } catch { canSave = false; }
+if (!valid(g)) g = clone(SAMPLE);
+if (!canSave) $('#saveNote').textContent = 'This browser is not saving tasks, so they last until you close the page.';
+
+const change = fn => {
+  hist.push(JSON.stringify(g));
+  fn();
+  step = null;
+  if (!g.tasks.includes(sel)) sel = null;
+  try { localStorage.setItem(KEY, JSON.stringify(g)); } catch {}
+  render();
+};
+
+// ---------- graph drawing ----------
+const svg = $('#svg'), fig = $('#fig');
+const ctx = document.createElement('canvas').getContext('2d');
+const textW = (s, wt) => { ctx.font = `${wt} 14px Inter, sans-serif`; return ctx.measureText(s).width; };
+const NH = 46;
+
+const draw = () => {
+  const W = svg.clientWidth, ts = g.tasks;
+  if (!ts.length) { svg.innerHTML = `<text x="${W / 2}" y="${svg.clientHeight / 2}" text-anchor="middle" fill="currentColor" style="font:15px Inter,sans-serif">Add a task to start your graph.</text>`; return; }
+  const k = TW.kahn(g), cyc = new Set(k.acyclic ? [] : TW.cycleTasks(g));
+  const s = step === null ? null : k.steps[step];
+  const deg = s ? s.deg : TW.inDegree(g);
+  const size = Object.fromEntries(ts.map(t => [t, Math.max(textW(t, 600), textW('in-degree 00', 400)) + 28]));
+  const mx = Math.max(...Object.values(size)) / 2 + 12, pos = {}, lv = {};
+  let bow = 0; // how far an edge that skips levels must bend to clear the boxes it would cross
+
+  if (k.acyclic) {
+    const cols = [];
+    for (const t of k.order) lv[t] = Math.max(-1, ...TW.prereqs(g, t).map(p => lv[p])) + 1;
+    k.order.forEach(t => (cols[lv[t]] ??= []).push(t));
+    const vert = cols.length > 1 && (W - 2 * mx) / (cols.length - 1) < mx * 2 + 16; // too many levels for the width: flow top to bottom
+    fig.style.minHeight = Math.max(420, vert ? cols.length * (NH + 34) + 20 : 0) + 'px';
+    const H = svg.clientHeight;
+    bow = ((vert ? mx : NH / 2) + 16) / .75; // a cubic's midpoint moves 3/4 of its control offset
+    cols.forEach((col, c) => col.forEach((t, i) => {
+      const a = cols.length === 1 ? .5 : c / (cols.length - 1), b = (2 * i + 1) / (2 * col.length);
+      pos[t] = vert ? { x: W * b, y: NH / 2 + 14 + (H - NH - 28) * a } : { x: mx + (W - 2 * mx) * a, y: H * b };
+    }));
+  } else {
+    fig.style.minHeight = '420px';
+    const H = svg.clientHeight;
+    const r = Math.max(60, Math.min(W / 2 - mx, H / 2 - NH / 2 - 12));
+    ts.forEach((t, i) => { const a = 2 * Math.PI * i / ts.length - Math.PI / 2; pos[t] = { x: W / 2 + r * Math.cos(a), y: H / 2 + r * Math.sin(a) }; });
+  }
+
+  const focus = sel ? new Set([sel, ...TW.allPrereqs(g, sel)]) : null;
+  const ecls = ([p, t]) => focus ? (focus.has(p) && focus.has(t) ? 'hl' : 'dim') : (cyc.has(p) && cyc.has(t) ? 'cyc' : '');
+  const head = (x, y, ang, c) => `<path class="h ${c}" d="M${x},${y}L${x - 11 * Math.cos(ang - .4)},${y - 11 * Math.sin(ang - .4)}L${x - 11 * Math.cos(ang + .4)},${y - 11 * Math.sin(ang + .4)}Z"/>`;
+  const scale = (dx, dy, w) => Math.min(dx ? w / 2 / Math.abs(dx) : 1, dy ? NH / 2 / Math.abs(dy) : 1);
+  let out = '';
+  for (const e of g.edges) {
+    const a = pos[e[0]], b = pos[e[1]], c = ecls(e);
+    if (e[0] === e[1]) { out += `<path class="e ${c}" d="M${a.x - 10},${a.y - NH / 2} C${a.x - 30},${a.y - NH / 2 - 40} ${a.x + 30},${a.y - NH / 2 - 40} ${a.x + 10},${a.y - NH / 2}"/>` + head(a.x + 10, a.y - NH / 2, 1.2, c); continue; }
+    const dx = b.x - a.x, dy = b.y - a.y;
+    if (bow && lv[e[1]] - lv[e[0]] > 1) {
+      const L = Math.hypot(dx, dy), nx = -dy / L * bow, ny = dx / L * bow;
+      const c1 = { x: a.x + dx / 4 + nx, y: a.y + dy / 4 + ny }, c2 = { x: a.x + dx * 3 / 4 + nx, y: a.y + dy * 3 / 4 + ny };
+      const ka = scale(c1.x - a.x, c1.y - a.y, size[e[0]]), kb = scale(b.x - c2.x, b.y - c2.y, size[e[1]]);
+      const x1 = a.x + (c1.x - a.x) * ka, y1 = a.y + (c1.y - a.y) * ka, x2 = b.x - (b.x - c2.x) * kb, y2 = b.y - (b.y - c2.y) * kb;
+      out += `<path class="e ${c}" d="M${x1},${y1}C${c1.x},${c1.y} ${c2.x},${c2.y} ${x2},${y2}"/>` + head(x2, y2, Math.atan2(y2 - c2.y, x2 - c2.x), c);
+      continue;
+    }
+    const ka = scale(dx, dy, size[e[0]]), kb = scale(dx, dy, size[e[1]]);
+    const x2 = b.x - dx * kb, y2 = b.y - dy * kb;
+    out += `<path class="e ${c}" d="M${a.x + dx * ka},${a.y + dy * ka}L${x2},${y2}"/>` + head(x2, y2, Math.atan2(dy, dx), c);
+  }
+  for (const t of ts) {
+    const p = pos[t], w = size[t];
+    const cls = [cyc.has(t) && 'cyc', s && s.order.includes(t) && 'done', s && s.queue.includes(t) && 'q', !s && !cyc.has(t) && deg[t] === 0 && 'ready',
+      t === sel && 'sel', focus && !focus.has(t) && 'dim'].filter(Boolean).join(' ');
+    const sub = s && s.order.includes(t) ? `#${s.order.indexOf(t) + 1} in order` : `in-degree ${deg[t]}`;
+    out += `<g class="n ${cls}" data-t="${esc(t)}" tabindex="0" role="button" aria-label="${esc(t)}, ${sub}"><rect x="${p.x - w / 2}" y="${p.y - NH / 2}" width="${w}" height="${NH}" rx="10"/>`
+      + `<text x="${p.x}" y="${p.y - 3}">${esc(t)}</text><text class="s" x="${p.x}" y="${p.y + 15}">${sub}</text></g>`;
+  }
+  svg.innerHTML = out;
+};
+const ro = new ResizeObserver(draw);
+ro.observe(fig);
+
+const pick = t => { sel = sel === t ? null : t; render(); };
+svg.addEventListener('click', e => { const n = e.target.closest('.n'); pick(n ? n.dataset.t : null); });
+svg.addEventListener('keydown', e => { const n = e.target.closest('.n'); if (n && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(n.dataset.t); } });
+
+// ---------- panels ----------
+const chips = (arr, numbered) => arr.length ? `<ul class="chips${numbered ? ' num' : ''}">${arr.map((t, i) => `<li>${numbered ? `<b>${i + 1}</b>` : ''}${esc(t)}</li>`).join('')}</ul>` : '';
+
+const render = () => {
+  const ts = g.tasks, k = TW.kahn(g);
+  for (const id of ['#depTask', '#depPre']) {
+    const box = $(id), keep = box.value;
+    box.innerHTML = ts.map(t => `<option>${esc(t)}</option>`).join('');
+    if (ts.includes(keep)) box.value = keep;
+  }
+  $('#listHead').textContent = `Tasks (${ts.length})`;
+  $('#list').innerHTML = ts.map((t, i) => {
+    const pre = TW.prereqs(g, t);
+    return `<li><button class="tn${t === sel ? ' on' : ''}" data-i="${i}" type="button">${esc(t)}<small>${pre.length ? 'needs ' + pre.map(esc).join(', ') : 'no prerequisites'}</small></button>`
+      + `<button class="x" data-rm="${i}" type="button" aria-label="Remove ${esc(t)}">×</button></li>`;
+  }).join('') || '<li class="note" style="padding:12px 0">No tasks yet.</li>';
+  $('#undo').disabled = !hist.length;
+  depButtons();
+
+  const s = step === null ? null : k.steps[step];
+  $('#stepBtn').textContent = s ? (step < k.steps.length - 1 ? 'Next step' : 'Finished') : "Step through Kahn's algorithm";
+  $('#stepBtn').disabled = !ts.length || (s && step === k.steps.length - 1);
+  $('#stepEnd').hidden = $('#stepReset').hidden = !s;
+  $('#legend').innerHTML = s
+    ? '<span><i style="border:3px dashed var(--sky)"></i>In the queue</span><span><i style="background:var(--ink);border-color:var(--ink)"></i>Placed in the order</span><span>Numbers show the in-degree left at this step</span>'
+    : '<span><i style="border:3px solid var(--sky)"></i>Ready to start (in-degree 0)</span><span><i></i>Waiting on prerequisites</span><span><i style="background:var(--ort);border-color:var(--or)"></i>On a circular dependency</span><span>Click a task to trace its prerequisites</span>';
+
+  const res = $('#result');
+  if (s) {
+    res.className = 'panel';
+    res.innerHTML = `<h3>Step ${step} of ${k.steps.length - 1}</h3><p>${s.take === null ? 'Every task with in-degree 0 goes into the queue.' : `Took <b>${esc(s.take)}</b> from the queue and lowered the in-degree of the tasks that depend on it.`}</p>`
+      + `<p class="note">Queue</p>${chips(s.queue) || '<p>empty</p>'}<p class="note" style="margin-top:10px">Execution order so far</p>${chips(s.order, true) || '<p>nothing yet</p>'}`
+      + (step === k.steps.length - 1 && !k.acyclic ? '<p style="margin-top:10px;color:var(--ors)"><b>The queue is empty but tasks are left over, so there is a cycle.</b></p>' : '');
+  } else if (!ts.length) {
+    res.className = 'panel'; res.innerHTML = '<h3>Execution order</h3><p>Add tasks and dependencies to get an order.</p>';
+  } else if (k.acyclic) {
+    res.className = 'panel'; res.innerHTML = `<h3>Execution order</h3>${chips(k.order, true)}`;
+  } else {
+    const path = TW.cyclePath(g), cyc = TW.cycleTasks(g), blocked = ts.filter(t => !cyc.includes(t) && !k.order.includes(t));
+    res.className = 'alert';
+    res.innerHTML = `<h3>Circular dependency</h3><p><b>${path.map(esc).join(' → ')}</b></p><p>These tasks wait on each other, so no valid order exists. Remove one of these dependencies to fix it:</p>`
+      + `<div class="row">${path.slice(1).map((t, i) => `<button class="ghost" type="button" data-cut="${i}">Remove ${esc(path[i])} → ${esc(t)}</button>`).join('')}</div>`
+      + (blocked.length ? `<p class="note">Also blocked: ${blocked.map(esc).join(', ')}</p>` : '');
+  }
+
+  const pq = $('#prereq');
+  if (sel) {
+    const direct = TW.prereqs(g, sel).filter(p => p !== sel), all = TW.allPrereqs(g, sel), unlocks = TW.next(g, sel).filter(t => t !== sel);
+    pq.innerHTML = `<h3>Before “${esc(sel)}”</h3><p class="note">Direct prerequisites (in-degree ${TW.inDegree(g)[sel]})</p>${chips(direct) || '<p>None. It can start right away.</p>'}`
+      + (all.length > direct.length ? `<p class="note" style="margin-top:10px">Everything that must be finished first</p>${chips(all)}` : '')
+      + `<p class="note" style="margin-top:10px">Unlocks</p>${chips(unlocks) || '<p>Nothing depends on it.</p>'}`;
+  } else pq.innerHTML = '<h3>Prerequisite tracking</h3><p>Select a task in the graph or the list to see every task that must be finished before it, and what it unlocks.</p>';
+
+  const deg = TW.inDegree(g);
+  $('#degTable').innerHTML = ts.map(t => `<tr><td>${esc(t)}</td><td class="num">${deg[t]}</td><td>${TW.prereqs(g, t).map(esc).join(', ') || '–'}</td></tr>`).join('')
+    || '<tr><td colspan="3">No tasks yet.</td></tr>';
+
+  const R = g.edges.map(e => `(${e[0]}, ${e[1]})`), zero = ts.filter(t => deg[t] === 0);
+  const C = [
+    ['Directed graph', 'Tasks are vertices and dependencies are directed edges, G = (V, E).', `|V| = ${ts.length} tasks, |E| = ${g.edges.length} edges`],
+    ['Relations', 'A dependency is an ordered pair: (a, b) ∈ R means a must be done before b.', `R = {${R.slice(0, 5).join(', ')}${R.length > 5 ? ', …' : ''}}`],
+    ['Directed acyclic graph', 'A valid plan has no directed cycle, so the graph must be a DAG.', k.acyclic ? 'Your graph is a DAG.' : 'Your graph has a cycle, so it is not a DAG.'],
+    ['In-degree', 'deg⁻(v) counts the edges coming into v: the number of prerequisites of a task.', `deg⁻ = 0 for: ${zero.join(', ') || 'no task'}`],
+    ['Topological sorting', 'A linear order of the vertices where every edge (a, b) puts a before b.', k.acyclic && ts.length ? k.order.join(' → ') : 'No topological order exists.'],
+    ['Cycle detection', 'If Kahn\'s queue empties before all |V| tasks are placed, a cycle exists.', k.acyclic ? `${k.order.length} of ${ts.length} placed: no cycle.` : `Cycle: ${TW.cyclePath(g).join(' → ')}`]
+  ];
+  $('#conceptList').innerHTML = C.map(c => `<div><h3>${c[0]}</h3><p>${c[1]}</p><code>${esc(c[2])}</code></div>`).join('');
+  draw();
+};
+
+// ---------- controls ----------
+$('#fTask').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('#taskName').value.trim().replace(/\s+/g, ' ');
+  if (!name) return;
+  if (g.tasks.includes(name)) { $('#taskName').setCustomValidity('That task already exists.'); $('#taskName').reportValidity(); return; }
+  change(() => g.tasks.push(name));
+  $('#taskName').value = '';
+  $('#depTask').value = name;
+  depButtons();
+});
+$('#taskName').addEventListener('input', e => e.target.setCustomValidity(''));
+const hasDep = () => g.edges.some(x => x[0] === $('#depPre').value && x[1] === $('#depTask').value);
+function depButtons() { $('#addDep').disabled = !g.tasks.length || hasDep(); $('#rmDep').disabled = !hasDep(); }
+$('#depTask').addEventListener('change', depButtons);
+$('#depPre').addEventListener('change', depButtons);
+$('#fDep').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = $('#depTask').value, p = $('#depPre').value;
+  if (!t || !p || hasDep()) return;
+  change(() => g.edges.push([p, t]));
+});
+$('#rmDep').addEventListener('click', () => {
+  const t = $('#depTask').value, p = $('#depPre').value;
+  if (hasDep()) change(() => { g.edges = g.edges.filter(x => !(x[0] === p && x[1] === t)); });
+});
+$('#result').addEventListener('click', e => {
+  const b = e.target.closest('[data-cut]');
+  if (!b) return;
+  const path = TW.cyclePath(g), i = +b.dataset.cut, p = path[i], t = path[i + 1];
+  change(() => { g.edges = g.edges.filter(x => !(x[0] === p && x[1] === t)); });
+});
+$('#list').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.rm) { const t = g.tasks[b.dataset.rm]; change(() => { g.tasks = g.tasks.filter(x => x !== t); g.edges = g.edges.filter(x => x[0] !== t && x[1] !== t); }); }
+  else pick(g.tasks[b.dataset.i]);
+});
+$('#undo').addEventListener('click', () => { if (!hist.length) return; g = JSON.parse(hist.pop()); step = null; if (!g.tasks.includes(sel)) sel = null; try { localStorage.setItem(KEY, JSON.stringify(g)); } catch {} render(); });
+$('#sample').addEventListener('click', () => change(() => { g = clone(SAMPLE); }));
+$('#clear').addEventListener('click', () => change(() => { g = { tasks: [], edges: [] }; }));
+$('#stepBtn').addEventListener('click', () => { sel = null; step = step === null ? 0 : step + 1; render(); });
+$('#stepEnd').addEventListener('click', () => { step = TW.kahn(g).steps.length - 1; render(); });
+$('#stepReset').addEventListener('click', () => { step = null; render(); });
+
+render();
+document.fonts?.ready.then(draw);
+}
+</script>
+</body>
+</html>
